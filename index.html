@@ -1,0 +1,2131 @@
+```html
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Projeto Grau 1</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,500;0,600;0,700;1,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --font-display: 'Chakra Petch', sans-serif;
+      --font-sans: 'Inter', sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #090714;
+      color: #f8fafc;
+      font-family: var(--font-sans);
+      touch-action: none;
+    }
+
+    .font-display {
+      font-family: var(--font-display);
+    }
+
+    #game-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: #090714;
+    }
+
+    canvas#game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% {
+        transform: scale(1);
+        box-shadow: 0 0 18px rgba(251, 191, 36, 0.45);
+      }
+      50% {
+        transform: scale(1.03);
+        box-shadow: 0 0 28px rgba(249, 115, 22, 0.75);
+      }
+    }
+
+    @keyframes sirenFlash {
+      0%, 100% {
+        background-color: rgba(239, 68, 68, 0.22);
+        border-color: rgba(239, 68, 68, 0.85);
+      }
+      50% {
+        background-color: rgba(59, 130, 246, 0.22);
+        border-color: rgba(59, 130, 246, 0.85);
+      }
+    }
+
+    .grau-badge-active {
+      animation: pulseGlow 0.9s infinite ease-in-out;
+    }
+
+    .siren-alert {
+      animation: sirenFlash 0.55s infinite ease-in-out;
+    }
+
+    .arcade-btn {
+      transition: transform 0.12s ease, filter 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .arcade-btn:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .arcade-btn:active {
+      transform: translateY(2px) scale(0.98);
+    }
+
+    .touch-control-btn {
+      backdrop-filter: blur(8px);
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      transition: transform 0.08s ease, background-color 0.08s ease, border-color 0.08s ease;
+    }
+
+    .touch-control-btn.is-pressed,
+    .touch-control-btn:active {
+      transform: scale(0.93);
+      background: rgba(249, 115, 22, 0.38);
+      border-color: rgba(251, 191, 36, 0.85);
+    }
+  </style>
+</head>
+<body>
+  <!-- Contêiner principal em tela cheia -->
+  <div id="game-container">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Botão global de som / pausa rápido no canto superior direito -->
+    <div class="fixed top-3 right-3 z-40 flex items-center gap-2">
+      <button
+        id="btn-camera-toggle"
+        type="button"
+        aria-label="Alternar câmera 1ª e 3ª pessoa"
+        title="Alternar Câmera 1ª / 3ª Pessoa (Tecla C)"
+        class="hidden arcade-btn rounded-xl bg-slate-900/80 hover:bg-slate-800/90 border border-cyan-400/35 px-3 py-2 text-xs sm:text-sm font-display font-bold text-cyan-200 backdrop-blur-md shadow-lg flex items-center gap-1.5 cursor-pointer"
+      >
+        <span>🎥</span>
+        <span id="camera-label">1ª Pessoa</span>
+      </button>
+
+      <button
+        id="btn-pause-toggle"
+        type="button"
+        aria-label="Pausar ou continuar jogo"
+        title="Pausar / Continuar (P ou Esc)"
+        class="hidden arcade-btn rounded-xl bg-slate-900/80 hover:bg-slate-800/90 border border-white/15 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-100 backdrop-blur-md shadow-lg cursor-pointer"
+      >
+        <span id="pause-label">Pausar</span>
+      </button>
+
+      <button
+        id="btn-sound-toggle"
+        type="button"
+        aria-label="Ativar ou desativar som"
+        title="Ativar / Desativar Som"
+        class="arcade-btn rounded-xl bg-slate-900/80 hover:bg-slate-800/90 border border-white/15 px-3 py-2 text-xs sm:text-sm font-semibold text-amber-300 backdrop-blur-md shadow-lg flex items-center gap-1.5 cursor-pointer"
+      >
+        <span id="sound-icon">🔊</span>
+        <span id="sound-text" class="hidden sm:inline">Som Ligado</span>
+      </button>
+    </div>
+
+    <!-- HUD durante a partida -->
+    <div id="hud" class="hidden pointer-events-none fixed inset-x-0 top-0 z-20 p-3 sm:p-4 pr-24 sm:pr-44">
+      <div class="max-w-6xl mx-auto flex flex-wrap items-start justify-between gap-2 sm:gap-4">
+        <!-- Pontuação, Recorde e Multiplicador -->
+        <div class="rounded-2xl bg-slate-950/75 border border-white/12 backdrop-blur-md px-3.5 py-2.5 shadow-xl min-w-[165px] sm:min-w-[215px]">
+          <div class="flex items-baseline justify-between gap-3">
+            <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Pontos</span>
+            <span id="hud-multiplier" class="font-display text-xs sm:text-sm font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40">
+              1.0x
+            </span>
+          </div>
+          <div id="hud-score" class="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight leading-tight">
+            0
+          </div>
+          <div class="mt-1 flex items-center justify-between text-[11px] text-slate-400">
+            <span>Recorde: <strong id="hud-record" class="text-amber-300 font-semibold">0</strong></span>
+            <span id="hud-dist" class="text-cyan-300 font-medium">0m</span>
+          </div>
+        </div>
+
+        <!-- Velocidade, Nível de Perseguição e Barra de Turbo -->
+        <div class="rounded-2xl bg-slate-950/75 border border-white/12 backdrop-blur-md px-3.5 py-2.5 shadow-xl flex-1 max-w-xs sm:max-w-sm">
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-1.5">
+              <span class="text-slate-400 font-medium">Velocidade:</span>
+              <span id="hud-speed" class="font-display font-bold text-sm sm:text-base text-cyan-300">0 km/h</span>
+            </div>
+            <div id="hud-police-box" class="flex items-center gap-1.5 rounded-lg border px-2 py-0.5 bg-red-500/15 border-red-500/40 text-red-200 font-display text-xs font-bold">
+              <span id="hud-police-dot" class="inline-block w-2 h-2 rounded-full bg-red-500 animate-ping"></span>
+              <span id="hud-wanted">PERSEGUIÇÃO NV. 1</span>
+            </div>
+          </div>
+
+          <!-- Barra de Turbo / Nitro -->
+          <div class="mt-2">
+            <div class="flex items-center justify-between text-[10px] uppercase tracking-wider font-semibold mb-1">
+              <span class="text-amber-300">Turbo / Nitro [Espaço / Shift]</span>
+              <span id="hud-nitro-pct" class="text-slate-300">100%</span>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-slate-800/95 overflow-hidden border border-white/10">
+              <div
+                id="hud-nitro-bar"
+                class="h-full w-full rounded-full bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 transition-[width] duration-75"
+              ></div>
+            </div>
+          </div>
+
+          <!-- Aviso de proximidade policial / limite do grau -->
+          <div id="hud-danger-alert" class="hidden mt-2 rounded-lg bg-rose-500/20 border border-rose-400/60 px-2.5 py-1 text-[11px] font-display font-bold text-rose-200 flex items-center justify-between">
+            <span id="hud-danger-text">⚠️ VIATURA ENCOSTANDO!</span>
+            <span id="hud-cam-pill" class="text-[10px] uppercase text-cyan-300">CÂMERA: 1ª PESSOA</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Indicador central de GRAU ATIVO e Barra de Equilíbrio -->
+      <div id="hud-grau-panel" class="hidden mt-3 mx-auto max-w-xs sm:max-w-sm rounded-2xl bg-slate-950/85 border border-amber-400/60 backdrop-blur-md px-4 py-2.5 shadow-2xl grau-badge-active">
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+          <span class="font-display text-sm sm:text-base font-extrabold tracking-wider text-amber-300 uppercase">
+            ⚡ GRAU ATIVO!
+          </span>
+          <span id="hud-grau-bonus" class="font-display text-xs sm:text-sm font-bold text-emerald-300">
+            +2.0x
+          </span>
+        </div>
+        <div class="relative w-full h-3 rounded-full bg-slate-800 border border-white/15 overflow-hidden">
+          <!-- Zona ideal no centro -->
+          <div class="absolute inset-y-0 left-[34%] right-[34%] bg-emerald-400/25 border-x border-emerald-300/50"></div>
+          <!-- Zona crítica de alerta antes de virar RL/cair -->
+          <div class="absolute inset-y-0 left-0 w-[14%] bg-rose-500/35"></div>
+          <div class="absolute inset-y-0 right-0 w-[14%] bg-rose-500/35"></div>
+          <!-- Marcador de equilíbrio -->
+          <div
+            id="hud-balance-marker"
+            class="absolute top-0 bottom-0 w-2.5 -ml-1.25 rounded-full bg-amber-300 shadow-[0_0_10px_#fbbf24]"
+            style="left: 50%;"
+          ></div>
+        </div>
+        <div class="mt-1 flex justify-between text-[10px] text-slate-400 font-medium">
+          <span class="text-rose-300">← RL / Trás</span>
+          <span class="text-emerald-300">Equilíbrio</span>
+          <span class="text-rose-300">Frente →</span>
+        </div>
+      </div>
+
+      <!-- Indicador central de GRAU ATIVO e Barra de Equilíbrio -->
+      <div id="hud-grau-panel" class="hidden mt-3 mx-auto max-w-xs sm:max-w-sm rounded-2xl bg-slate-950/85 border border-amber-400/60 backdrop-blur-md px-4 py-2.5 shadow-2xl grau-badge-active">
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+          <span class="font-display text-sm sm:text-base font-extrabold tracking-wider text-amber-300 uppercase">
+            ⚡ GRAU ATIVO!
+          </span>
+          <span id="hud-grau-bonus" class="font-display text-xs sm:text-sm font-bold text-emerald-300">
+            +2.0x
+          </span>
+        </div>
+        <div class="relative w-full h-3 rounded-full bg-slate-800 border border-white/15 overflow-hidden">
+          <!-- Zona ideal no centro -->
+          <div class="absolute inset-y-0 left-[34%] right-[34%] bg-emerald-400/25 border-x border-emerald-300/50"></div>
+          <!-- Marcador de equilíbrio -->
+          <div
+            id="hud-balance-marker"
+            class="absolute top-0 bottom-0 w-2.5 -ml-1.25 rounded-full bg-amber-300 shadow-[0_0_10px_#fbbf24]"
+            style="left: 50%;"
+          ></div>
+        </div>
+        <div class="mt-1 flex justify-between text-[10px] text-slate-400 font-medium">
+          <span>← Cair p/ trás</span>
+          <span class="text-emerald-300">Equilíbrio</span>
+          <span>Cair p/ frente →</span>
+        </div>
+      </div>
+
+      <!-- Mensagem flutuante de evento (ex: Rampa, Quase Batida, Novo Nível) -->
+      <div class="mt-2.5 flex justify-center">
+        <div
+          id="hud-callout"
+          class="opacity-0 transition-opacity duration-200 rounded-full bg-slate-900/85 border border-amber-400/40 px-4 py-1 text-xs sm:text-sm font-display font-bold tracking-wide text-amber-200 shadow-lg"
+        ></div>
+      </div>
+    </div>
+
+    <!-- Controles Touch na tela (visíveis durante o jogo, especialmente em telas sensíveis ao toque / mobile) -->
+    <div id="touch-controls" class="hidden fixed inset-x-0 bottom-3 z-20 px-3 sm:px-6 pointer-events-none">
+      <div class="max-w-6xl mx-auto flex items-end justify-between gap-3">
+        <!-- Esquerda: Desviar Esquerda / Direita -->
+        <div class="flex items-center gap-2.5 pointer-events-auto">
+          <button
+            id="touch-left"
+            type="button"
+            aria-label="Desviar para a esquerda"
+            class="touch-control-btn w-14 h-14 sm:w-16 sm:h-16 rounded-2xl flex flex-col items-center justify-center text-white font-display font-bold"
+          >
+            <span class="text-xl leading-none">◀</span>
+            <span class="text-[10px] text-slate-300 mt-0.5">ESQ</span>
+          </button>
+          <button
+            id="touch-right"
+            type="button"
+            aria-label="Desviar para a direita"
+            class="touch-control-btn w-14 h-14 sm:w-16 sm:h-16 rounded-2xl flex flex-col items-center justify-center text-white font-display font-bold"
+          >
+            <span class="text-xl leading-none">▶</span>
+            <span class="text-[10px] text-slate-300 mt-0.5">DIR</span>
+          </button>
+        </div>
+
+        <!-- Direita: Grau, Turbo, Acelerar e Freio -->
+        <div class="flex items-end gap-2 sm:gap-2.5 pointer-events-auto">
+          <button
+            id="touch-grau"
+            type="button"
+            aria-label="Empinar / Grau"
+            class="touch-control-btn w-16 h-16 sm:w-18 sm:h-18 rounded-2xl flex flex-col items-center justify-center text-amber-300 font-display font-bold border-amber-400/40"
+          >
+            <span class="text-lg leading-none">🏍️</span>
+            <span class="text-[11px] mt-0.5">GRAU</span>
+          </button>
+
+          <button
+            id="touch-cam"
+            type="button"
+            aria-label="Alternar câmera 1ª e 3ª pessoa"
+            class="touch-control-btn w-14 h-16 sm:w-16 sm:h-18 rounded-2xl flex flex-col items-center justify-center text-cyan-300 font-display font-bold border-cyan-400/40"
+          >
+            <span class="text-base leading-none">🎥</span>
+            <span id="touch-cam-label" class="text-[10px] mt-0.5">1ª/3ª</span>
+          </button>
+
+          <div class="flex flex-col gap-2">
+            <button
+              id="touch-accel"
+              type="button"
+              aria-label="Acelerar"
+              class="touch-control-btn w-14 h-12 sm:w-16 sm:h-13 rounded-xl flex items-center justify-center text-emerald-300 font-display text-xs font-bold"
+            >
+              ▲ GÁS
+            </button>
+            <button
+              id="touch-brake"
+              type="button"
+              aria-label="Frear"
+              class="touch-control-btn w-14 h-12 sm:w-16 sm:h-13 rounded-xl flex items-center justify-center text-rose-300 font-display text-xs font-bold"
+            >
+              ▼ FREIO
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal de Pausa -->
+    <div id="pause-modal" class="hidden fixed inset-0 z-30 flex items-center justify-center bg-slate-950/75 backdrop-blur-md p-4">
+      <div class="w-full max-w-sm rounded-3xl bg-slate-900/95 border border-white/15 p-6 text-center shadow-2xl">
+        <span class="inline-block text-xs font-display uppercase tracking-widest text-amber-400 font-bold mb-1">
+          Corrida em Espera
+        </span>
+        <h2 class="font-display text-3xl font-bold text-white mb-2">Jogo Pausado</h2>
+        <p class="text-sm text-slate-300 mb-6">
+          Respire fundo, ajuste a postura e volte pra rua antes que as viaturas cerquem a pista.
+        </p>
+        <div class="flex flex-col gap-2.5">
+          <button
+            id="btn-resume"
+            type="button"
+            class="arcade-btn w-full rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 py-3 font-display text-base font-bold text-slate-950 shadow-lg cursor-pointer"
+          >
+            Continuar Fuga
+          </button>
+          <button
+            id="btn-pause-restart"
+            type="button"
+            class="arcade-btn w-full rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/10 py-2.5 font-display text-sm font-semibold text-slate-200 cursor-pointer"
+          >
+            Reiniciar Corrida
+          </button>
+          <button
+            id="btn-pause-menu"
+            type="button"
+            class="arcade-btn w-full rounded-2xl bg-transparent hover:bg-white/5 py-2 text-xs font-semibold text-slate-400 cursor-pointer"
+          >
+            Voltar ao Início
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tela Inicial -->
+    <div id="start-screen" class="fixed inset-0 z-30 flex items-center justify-center bg-gradient-to-b from-slate-950/70 via-slate-950/60 to-slate-950/85 backdrop-blur-[3px] p-4 overflow-y-auto">
+      <div class="w-full max-w-2xl rounded-3xl bg-slate-900/88 border border-white/15 backdrop-blur-xl p-5 sm:p-7 shadow-[0_24px_80px_rgba(0,0,0,0.75)] my-auto">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <span class="inline-flex items-center gap-2 rounded-full bg-amber-500/15 border border-amber-400/40 px-3 py-1 text-xs font-display font-bold uppercase tracking-wider text-amber-300">
+            <span>⚡</span> Arcade Urbano de Fuga
+          </span>
+          <span class="text-xs text-slate-300">
+            Recorde atual: <strong id="start-record" class="font-display text-sm text-amber-300">0</strong>
+          </span>
+        </div>
+
+        <h1 class="font-display text-4xl sm:text-6xl font-extrabold italic tracking-tight text-white uppercase leading-none">
+          Projeto <span class="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500">Grau 1</span>
+        </h1>
+        <p class="mt-2.5 text-sm sm:text-base text-slate-300 max-w-xl">
+          Corte o trânsito ao entardecer, mande o grau com equilíbrio para multiplicar seus pontos, use rampas e despiste a polícia em alta velocidade.
+        </p>
+
+        <!-- Seleção rápida de estilo / cor da moto -->
+        <div class="mt-5">
+          <label class="block text-xs font-display uppercase tracking-wider text-slate-400 font-bold mb-2">
+            Escolha o Estilo e a Cor da Moto
+          </label>
+          <div id="bike-selector" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
+        </div>
+
+        <!-- Seleção de clima / iluminação -->
+        <div class="mt-4">
+          <label class="block text-xs font-display uppercase tracking-wider text-slate-400 font-bold mb-2">
+            Clima da Rua
+          </label>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button
+              id="theme-sunset"
+              type="button"
+              data-theme="sunset"
+              class="theme-btn arcade-btn rounded-2xl border px-3 py-2.5 text-left transition cursor-pointer bg-amber-500/15 border-amber-400 text-white"
+            >
+              <div class="font-display text-sm font-bold flex items-center gap-1.5">
+                <span>🌅</span> Pôr do Sol Neon
+              </div>
+              <div class="text-[11px] text-slate-300">Céu dourado e roxo urbano</div>
+            </button>
+            <button
+              id="theme-night"
+              type="button"
+              data-theme="night"
+              class="theme-btn arcade-btn rounded-2xl border px-3 py-2.5 text-left transition cursor-pointer bg-slate-800/70 border-white/10 text-slate-300"
+            >
+              <div class="font-display text-sm font-bold flex items-center gap-1.5">
+                <span>🌃</span> Madrugada Elétrica
+              </div>
+              <div class="text-[11px] text-slate-400">Asfalto noturno e luzes fortes</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Instruções rápidas -->
+        <div class="mt-4 rounded-2xl bg-slate-950/70 border border-white/10 p-3.5 text-xs sm:text-sm text-slate-300">
+          <div class="font-display font-bold text-amber-300 uppercase tracking-wider text-xs mb-1.5">
+            Como Jogar (1ª e 3ª Pessoa)
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-xs">
+            <div><strong class="text-white">A / D</strong> ou <strong class="text-white">◀ / ▶</strong>: Mover / Equilibrar o Grau</div>
+            <div><strong class="text-amber-300">W</strong> ou <strong class="text-amber-300">▲</strong>: Acelerar / Puxar e Manter Grau</div>
+            <div><strong class="text-white">S</strong> ou <strong class="text-white">▼</strong>: Frear / Controlar o Grau</div>
+            <div><strong class="text-orange-300">ESPAÇO</strong> ou <strong class="text-orange-300">SHIFT</strong>: Turbo / Nitro</div>
+            <div><strong class="text-cyan-300">C</strong>: Alternar Câmera 1ª / 3ª Pessoa</div>
+            <div><strong class="text-slate-200">P / ESC</strong>: Pausar ou Continuar</div>
+          </div>
+          <p class="mt-1.5 text-[11px] text-slate-400">
+            Na 1ª pessoa você vê o guidão, retrovisores, painel digital e luvas reagindo ao grau e ao turbo!
+          </p>
+        </div>
+
+        <!-- Botão principal Jogar -->
+        <div class="mt-5 flex flex-col sm:flex-row items-center gap-3">
+          <button
+            id="btn-start-game"
+            type="button"
+            class="arcade-btn w-full sm:flex-1 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 py-3.5 px-6 font-display text-xl font-extrabold uppercase tracking-wider text-slate-950 shadow-[0_10px_30px_rgba(249,115,22,0.45)] cursor-pointer"
+          >
+            🏍️ Jogar
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tela de Game Over -->
+    <div id="gameover-screen" class="hidden fixed inset-0 z-30 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-4">
+      <div class="w-full max-w-md rounded-3xl bg-slate-900/95 border border-rose-500/35 p-6 text-center shadow-[0_24px_80px_rgba(0,0,0,0.85)]">
+        <span id="gameover-badge" class="inline-block rounded-full bg-rose-500/20 border border-rose-400/40 px-3 py-1 text-xs font-display font-bold uppercase tracking-wider text-rose-300 mb-2">
+          Fim da Linha
+        </span>
+        <h2 id="gameover-title" class="font-display text-3xl sm:text-4xl font-extrabold uppercase text-white">
+          Game Over
+        </h2>
+        <p id="gameover-reason" class="mt-1 text-sm text-slate-300">
+          Você perdeu o controle na avenida!
+        </p>
+
+        <div id="new-record-banner" class="hidden mt-3 rounded-xl bg-amber-500/20 border border-amber-400/50 py-1.5 px-3 text-xs font-display font-bold uppercase tracking-wider text-amber-300">
+          🏆 Novo Recorde Pessoal!
+        </div>
+
+        <div class="mt-5 grid grid-cols-2 gap-3 text-left">
+          <div class="rounded-2xl bg-slate-950/80 border border-white/10 p-3">
+            <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Pontuação</div>
+            <div id="go-score" class="font-display text-2xl font-bold text-white">0</div>
+          </div>
+          <div class="rounded-2xl bg-slate-950/80 border border-white/10 p-3">
+            <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Recorde</div>
+            <div id="go-record" class="font-display text-2xl font-bold text-amber-300">0</div>
+          </div>
+          <div class="rounded-2xl bg-slate-950/80 border border-white/10 p-3">
+            <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Maior Grau</div>
+            <div id="go-max-grau" class="font-display text-lg font-bold text-emerald-300">0.0s</div>
+          </div>
+          <div class="rounded-2xl bg-slate-950/80 border border-white/10 p-3">
+            <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Distância</div>
+            <div id="go-dist" class="font-display text-lg font-bold text-cyan-300">0m</div>
+          </div>
+        </div>
+
+        <div class="mt-6 flex flex-col gap-2.5">
+          <button
+            id="btn-play-again"
+            type="button"
+            class="arcade-btn w-full rounded-2xl bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 py-3.5 font-display text-lg font-extrabold uppercase tracking-wider text-slate-950 shadow-lg cursor-pointer"
+          >
+            Jogar Novamente
+          </button>
+          <button
+            id="btn-back-menu"
+            type="button"
+            class="arcade-btn w-full rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/10 py-2.5 font-display text-sm font-semibold text-slate-200 cursor-pointer"
+          >
+            Trocar Moto / Clima
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. CONFIGURAÇÕES, ESTILOS DE MOTO E PERSISTÊNCIA (localStorage)
+      // =========================================================================
+      const STORAGE_KEYS = {
+        RECORD: 'projeto_grau_1_record_v1',
+        BIKE: 'projeto_grau_1_bike_v1',
+        THEME: 'projeto_grau_1_theme_v1',
+        MUTED: 'projeto_grau_1_muted_v1',
+        CAMERA: 'projeto_grau_1_camera_v1'
+      };
+
+      const BIKE_STYLES = [
+        {
+          id: 'street-orange',
+          name: 'Laranja Rua',
+          tag: 'Equilibrada',
+          primary: '#f97316',
+          secondary: '#fef08a',
+          wheelRim: '#fb923c',
+          glow: 'rgba(249, 115, 22, 0.55)'
+        },
+        {
+          id: 'cyan-turbo',
+          name: 'Ciano Turbo',
+          tag: 'Ágil',
+          primary: '#06b6d4',
+          secondary: '#cffafe',
+          wheelRim: '#22d3ee',
+          glow: 'rgba(6, 182, 212, 0.55)'
+        },
+        {
+          id: 'crimson- outlaw',
+          name: 'Vermelha Fúria',
+          tag: 'Agressiva',
+          primary: '#ef4444',
+          secondary: '#fecaca',
+          wheelRim: '#f87171',
+          glow: 'rgba(239, 68, 68, 0.55)'
+        },
+        {
+          id: 'neon-lime',
+          name: 'Verde Neon',
+          tag: 'Estilo Livre',
+          primary: '#84cc16',
+          secondary: '#ecfccb',
+          wheelRim: '#a3e635',
+          glow: 'rgba(132, 204, 22, 0.55)'
+        }
+      ];
+
+      function safeGetStorage(key, fallback) {
+        try {
+          const val = window.localStorage.getItem(key);
+          return val !== null ? val : fallback;
+        } catch (err) {
+          return fallback;
+        }
+      }
+
+      function safeSetStorage(key, value) {
+        try {
+          window.localStorage.setItem(key, String(value));
+        } catch (err) {
+          // Ignora bloqueios de armazenamento em ambientes restritos
+        }
+      }
+
+      let recordScore = Math.max(0, parseInt(safeGetStorage(STORAGE_KEYS.RECORD, '0'), 10) || 0);
+      let selectedBikeId = safeGetStorage(STORAGE_KEYS.BIKE, BIKE_STYLES[0].id);
+      if (!BIKE_STYLES.some((b) => b.id === selectedBikeId)) {
+        selectedBikeId = BIKE_STYLES[0].id;
+      }
+      let selectedTheme = safeGetStorage(STORAGE_KEYS.THEME, 'sunset') === 'night' ? 'night' : 'sunset';
+      let isMuted = safeGetStorage(STORAGE_KEYS.MUTED, 'false') === 'true';
+      let cameraMode = safeGetStorage(STORAGE_KEYS.CAMERA, 'first') === 'third' ? 'third' : 'first';
+      function getSelectedBike() {
+        return BIKE_STYLES.find((b) => b.id === selectedBikeId) || BIKE_STYLES[0];
+      }
+
+      // =========================================================================
+      // 2. SINTETIZADOR DE ÁUDIO VIA WEB AUDIO API (SEM ARQUIVOS EXTERNOS)
+      // =========================================================================
+      const SoundEngine = (() => {
+        let ctx = null;
+        let masterGain = null;
+        let engineOsc = null;
+        let engineGain = null;
+        let sirenTimer = 0;
+        let sirenHigh = false;
+
+        function ensureContext() {
+          if (isMuted) return false;
+          try {
+            if (!ctx) {
+              const AudioCtx = window.AudioContext || window.webkitAudioContext;
+              if (!AudioCtx) return false;
+              ctx = new AudioCtx();
+              masterGain = ctx.createGain();
+              masterGain.gain.value = 0.22;
+              masterGain.connect(ctx.destination);
+
+              // Oscilador contínuo discreto para o motor da moto
+              engineOsc = ctx.createOscillator();
+              engineGain = ctx.createGain();
+              engineOsc.type = 'sawtooth';
+              engineOsc.frequency.value = 65;
+              engineGain.gain.value = 0.0;
+
+              const filter = ctx.createBiquadFilter();
+              filter.type = 'lowpass';
+              filter.frequency.value = 420;
+
+              engineOsc.connect(filter);
+              filter.connect(engineGain);
+              engineGain.connect(masterGain);
+              engineOsc.start();
+            }
+            if (ctx.state === 'suspended') {
+              ctx.resume().catch(() => {});
+            }
+            return true;
+          } catch (err) {
+            return false;
+          }
+        }
+
+        function updateEngine(active, speedRatio, isGrau, isNitro) {
+          if (!ctx || !engineOsc || !engineGain) return;
+          const now = ctx.currentTime;
+          if (!active || isMuted || ctx.state !== 'running') {
+            engineGain.gain.setTargetAtTime(0.0, now, 0.06);
+            return;
+          }
+          const baseFreq = 58 + speedRatio * 95 + (isGrau ? 22 : 0) + (isNitro ? 38 : 0);
+          engineOsc.frequency.setTargetAtTime(baseFreq, now, 0.05);
+          engineGain.gain.setTargetAtTime(isNitro ? 0.14 : 0.07, now, 0.08);
+        }
+
+        function playTone(freq, endFreq, duration, type = 'triangle', volume = 0.25) {
+          if (!ensureContext()) return;
+          try {
+            const now = ctx.currentTime;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+            if (endFreq && endFreq !== freq) {
+              osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+            }
+            gain.gain.setValueAtTime(volume, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+            osc.connect(gain);
+            gain.connect(masterGain);
+            osc.start(now);
+            osc.stop(now + duration + 0.02);
+          } catch (err) {
+            // Ignora falhas transitórias de áudio
+          }
+        }
+
+        function playNoiseBurst(duration, volume = 0.18, highpassFreq = 1200) {
+          if (!ensureContext()) return;
+          try {
+            const sampleRate = ctx.sampleRate;
+            const length = Math.max(1, Math.floor(sampleRate * duration));
+            const buffer = ctx.createBuffer(1, length, sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < length; i++) {
+              data[i] = (Math.random() * 2 - 1) * (1 - i / length);
+            }
+            const src = ctx.createBufferSource();
+            src.buffer = buffer;
+
+            const filter = ctx.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.frequency.value = highpassFreq;
+
+            const gain = ctx.createGain();
+            gain.gain.setValueAtTime(volume, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+
+            src.connect(filter);
+            filter.connect(gain);
+            gain.connect(masterGain);
+            src.start();
+          } catch (err) {
+            // Ignora falhas de áudio
+          }
+        }
+
+        function updateSiren(dt, active, wantedLevel) {
+          if (!active || isMuted || !ctx || ctx.state !== 'running') return;
+          sirenTimer += dt;
+          const interval = Math.max(0.24, 0.52 - wantedLevel * 0.05);
+          if (sirenTimer >= interval) {
+            sirenTimer = 0;
+            sirenHigh = !sirenHigh;
+            playTone(sirenHigh ? 740 : 540, sirenHigh ? 820 : 490, interval * 0.72, 'sine', 0.06);
+          }
+        }
+
+        return {
+          unlock: ensureContext,
+          updateEngine,
+          updateSiren,
+          grauStart: () => playTone(160, 320, 0.16, 'triangle', 0.16),
+          rampJump: () => {
+            playTone(190, 560, 0.26, 'sawtooth', 0.18);
+            playNoiseBurst(0.12, 0.1, 1800);
+          },
+          nearMiss: () => playTone(520, 880, 0.12, 'sine', 0.14),
+          levelUp: () => {
+            playTone(440, 554, 0.1, 'triangle', 0.16);
+            setTimeout(() => playTone(554, 659, 0.14, 'triangle', 0.16), 90);
+          },
+          crash: () => {
+            playTone(130, 36, 0.42, 'sawtooth', 0.34);
+            playNoiseBurst(0.35, 0.28, 650);
+          }
+        };
+      })();
+
+      // =========================================================================
+      // 3. REFERÊNCIAS DO DOM E UI
+      // =========================================================================
+      const canvas = document.getElementById('game-canvas');
+      const ctx = canvas.getContext('2d');
+
+      const ui = {
+        hud: document.getElementById('hud'),
+        hudScore: document.getElementById('hud-score'),
+        hudRecord: document.getElementById('hud-record'),
+        hudDist: document.getElementById('hud-dist'),
+        hudMultiplier: document.getElementById('hud-multiplier'),
+        hudSpeed: document.getElementById('hud-speed'),
+        hudWanted: document.getElementById('hud-wanted'),
+        hudPoliceBox: document.getElementById('hud-police-box'),
+        hudDangerAlert: document.getElementById('hud-danger-alert'),
+        hudDangerText: document.getElementById('hud-danger-text'),
+        hudCamPill: document.getElementById('hud-cam-pill'),
+        hudNitroBar: document.getElementById('hud-nitro-bar'),
+        hudNitroPct: document.getElementById('hud-nitro-pct'),
+        hudGrauPanel: document.getElementById('hud-grau-panel'),
+        hudGrauBonus: document.getElementById('hud-grau-bonus'),
+        hudBalanceMarker: document.getElementById('hud-balance-marker'),
+        hudCallout: document.getElementById('hud-callout'),
+        touchControls: document.getElementById('touch-controls'),
+        touchCamBtn: document.getElementById('touch-cam'),
+        touchCamLabel: document.getElementById('touch-cam-label'),
+        startScreen: document.getElementById('start-screen'),
+        startRecord: document.getElementById('start-record'),
+        bikeSelector: document.getElementById('bike-selector'),
+        themeSunset: document.getElementById('theme-sunset'),
+        themeNight: document.getElementById('theme-night'),
+        btnStartGame: document.getElementById('btn-start-game'),
+        btnCameraToggle: document.getElementById('btn-camera-toggle'),
+        cameraLabel: document.getElementById('camera-label'),
+        btnPauseToggle: document.getElementById('btn-pause-toggle'),
+        pauseLabel: document.getElementById('pause-label'),
+        pauseModal: document.getElementById('pause-modal'),
+        btnResume: document.getElementById('btn-resume'),
+        btnPauseRestart: document.getElementById('btn-pause-restart'),
+        btnPauseMenu: document.getElementById('btn-pause-menu'),
+        btnSoundToggle: document.getElementById('btn-sound-toggle'),
+        soundIcon: document.getElementById('sound-icon'),
+        soundText: document.getElementById('sound-text'),
+        gameoverScreen: document.getElementById('gameover-screen'),
+        gameoverTitle: document.getElementById('gameover-title'),
+        gameoverReason: document.getElementById('gameover-reason'),
+        newRecordBanner: document.getElementById('new-record-banner'),
+        goScore: document.getElementById('go-score'),
+        goRecord: document.getElementById('go-record'),
+        goMaxGrau: document.getElementById('go-max-grau'),
+        goDist: document.getElementById('go-dist'),
+        btnPlayAgain: document.getElementById('btn-play-again'),
+        btnBackMenu: document.getElementById('btn-back-menu')
+      };
+
+      function refreshSoundButton() {
+        ui.soundIcon.textContent = isMuted ? '🔇' : '🔊';
+        ui.soundText.textContent = isMuted ? 'Som Mudo' : 'Som Ligado';
+      }
+
+      function refreshCameraLabels() {
+        const isFirst = cameraMode === 'first';
+        ui.cameraLabel.textContent = isFirst ? '1ª Pessoa' : '3ª Pessoa';
+        if (ui.touchCamLabel) {
+          ui.touchCamLabel.textContent = isFirst ? '1ª PESS' : '3ª PESS';
+        }
+        if (ui.hudCamPill) {
+          ui.hudCamPill.textContent = isFirst ? 'CÂMERA: 1ª PESSOA' : 'CÂMERA: 3ª PESSOA';
+        }
+      }
+
+      function toggleCameraMode() {
+        SoundEngine.unlock();
+        cameraMode = cameraMode === 'first' ? 'third' : 'first';
+        safeSetStorage(STORAGE_KEYS.CAMERA, cameraMode);
+        refreshCameraLabels();
+        showCallout(cameraMode === 'first' ? '🎥 CÂMERA EM 1ª PESSOA' : '🎥 CÂMERA EM 3ª PESSOA');
+      }
+
+      function renderBikeSelector() {
+        ui.bikeSelector.innerHTML = '';
+        BIKE_STYLES.forEach((bike) => {
+          const isSelected = bike.id === selectedBikeId;
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = `arcade-btn rounded-2xl border p-2.5 text-left transition cursor-pointer flex flex-col justify-between ${
+            isSelected
+              ? 'bg-slate-800/95 border-amber-400 shadow-[0_0_20px_rgba(251,191,36,0.25)]'
+              : 'bg-slate-950/65 border-white/10 hover:border-white/25'
+          }`;
+          card.innerHTML = `
+            <div class="flex items-center justify-between gap-1.5 mb-1.5">
+              <span class="w-5 h-5 rounded-full border border-white/30 shadow-inner" style="background: linear-gradient(135deg, ${bike.primary}, ${bike.secondary});"></span>
+              <span class="text-[10px] font-display uppercase tracking-wider px-1.5 py-0.5 rounded bg-white/10 text-slate-200">${bike.tag}</span>
+            </div>
+            <div class="font-display text-xs sm:text-sm font-bold text-white leading-tight">${bike.name}</div>
+          `;
+          card.addEventListener('click', () => {
+            SoundEngine.unlock();
+            selectedBikeId = bike.id;
+            safeSetStorage(STORAGE_KEYS.BIKE, bike.id);
+            renderBikeSelector();
+            SoundEngine.grauStart();
+          });
+          ui.bikeSelector.appendChild(card);
+        });
+      }
+
+      function updateRecordLabels() {
+        const formatted = recordScore.toLocaleString('pt-BR');
+        ui.hudRecord.textContent = formatted;
+        ui.startRecord.textContent = formatted;
+        ui.goRecord.textContent = formatted;
+      }
+
+      let calloutTimeout = null;
+      function showCallout(text) {
+        ui.hudCallout.textContent = text;
+        ui.hudCallout.classList.remove('opacity-0');
+        ui.hudCallout.classList.add('opacity-100');
+        if (calloutTimeout) clearTimeout(calloutTimeout);
+        calloutTimeout = setTimeout(() => {
+          ui.hudCallout.classList.remove('opacity-100');
+          ui.hudCallout.classList.add('opacity-0');
+        }, 1500);
+      }
+
+      // =========================================================================
+      // 4. ESTADO DO JOGO E ENTIDADES (PISTA, MOTO, TRÁFEGO, RAMPAS, POLÍCIA)
+      // =========================================================================
+      // O jogo usa uma perspectiva em profundidade / estrada dinâmica onde:
+      // - A estrada vai do horizonte (y = horizonY) até a base da tela (y = height).
+      // - A moto fica na zona inferior da tela e se move lateralmente (x), empinando (wheelieAngle),
+      //   pulando (airZ / airVz) e controlando o equilíbrio no grau (balance).
+      // - Carros de tráfego, cones/obstáculos, rampas e viaturas policiais vêm da frente
+      const LANE_COUNT = 3;
+      const gameState = {
+        mode: 'menu', // 'menu' | 'playing' | 'paused' | 'gameover'
+        width: window.innerWidth,
+        height: window.innerHeight,
+        time: 0,
+        roadScroll: 0,
+        distance: 0,
+        score: 0,
+        multiplier: 1.0,
+        wantedLevel: 1,
+        nextWantedDist: 350,
+        screenShake: 0,
+        flashAlpha: 0,
+        flashColor: '#ffffff',
+        pitchOffset: 0, // Inclinação vertical do horizonte em 1ª pessoa (grau / pulo)
+        currentGrauTime: 0,
+        bestGrauTime: 0,
+        buildings: [],
+        poles: [],
+        traffic: [],
+        obstacles: [],
+        ramps: [],
+        policeCars: [],
+        particles: [],
+        floatingTexts: [],
+        spawnTimers: {
+          traffic: 0.7,
+          obstacle: 1.8,
+          ramp: 3.4,
+          police: 2.2
+        }
+      };
+
+      const player = {
+        x: 0.5, // Posição normalizada na largura da estrada [0.12 .. 0.88]
+        vx: 0,
+        speed: 420, // Velocidade base em px/s equivalentes
+        minSpeed: 230,
+        maxSpeed: 760,
+        nitro: 100, // 0..100
+        nitroActive: false,
+        isGrau: false,
+        wheelieAngle: 0, // Radianos negativos = empinada para trás (visualmente levanta a roda dianteira)
+        balance: 0, // -1 (cai p/ trás) .. 0 (equilíbrio) .. +1 (cai p/ frente)
+        balanceVel: 0,
+        airZ: 0, // Altura do salto em pixels
+        airVz: 0,
+        invulnTimer: 0,
+        nearMissCooldown: 0
+      };
+
+      const input = {
+        left: false,
+        right: false,
+        up: false,
+        down: false,
+        grau: false,
+        nitro: false
+      };
+
+      function initSceneryBuildings() {
+        gameState.buildings = [];
+        gameState.poles = [];
+        const count = 24;
+        for (let i = 0; i < count; i++) {
+          const side = i % 2 === 0 ? 'left' : 'right';
+          gameState.buildings.push({
+            side,
+            depth: i / count, // 0 (longe no horizonte) .. 1 (perto)
+            widthFactor: 0.65 + Math.random() * 0.75,
+            heightFactor: 0.45 + Math.random() * 0.95,
+            hueShift: Math.floor(Math.random() * 40) - 20,
+            hasNeon: Math.random() > 0.45,
+            windowSeed: Math.random() * 1000
+          });
+        }
+
+        // Postes de iluminação urbana passando em 3D nas laterais
+        const poleCount = 12;
+        for (let p = 0; p < poleCount; p++) {
+          gameState.poles.push({
+            side: p % 2 === 0 ? 'left' : 'right',
+            depth: p / poleCount
+          });
+        }
+      }
+
+      function resetGameEntities() {
+        gameState.time = 0;
+        gameState.roadScroll = 0;
+        gameState.distance = 0;
+        gameState.score = 0;
+        gameState.multiplier = 1.0;
+        gameState.wantedLevel = 1;
+        gameState.nextWantedDist = 320;
+        gameState.screenShake = 0;
+        gameState.flashAlpha = 0;
+        gameState.pitchOffset = 0;
+        gameState.currentGrauTime = 0;
+        gameState.bestGrauTime = 0;
+        gameState.traffic = [];
+        gameState.obstacles = [];
+        gameState.ramps = [];
+        gameState.policeCars = [];
+        gameState.particles = [];
+        gameState.floatingTexts = [];
+        gameState.spawnTimers = {
+          traffic: 0.45,
+          obstacle: 1.9,
+          ramp: 2.8,
+          police: 1.5
+        };
+
+        player.x = 0.5;
+        player.vx = 0;
+        player.speed = 430;
+        player.nitro = 100;
+        player.nitroActive = false;
+        player.isGrau = false;
+        player.wheelieAngle = 0;
+        player.balance = 0;
+        player.balanceVel = 0;
+        player.airZ = 0;
+        player.airVz = 0;
+        player.invulnTimer = 0.6;
+        player.nearMissCooldown = 0;
+
+        initSceneryBuildings();
+        // Spawn inicial de 1 viatura policial na perseguição
+        spawnPoliceCar(0.28);
+      }
+
+      // =========================================================================
+      // 5. GEOMETRIA DA ESTRADA E PERSPECTIVA
+      // =========================================================================
+      function getRoadMetrics() {
+        const w = gameState.width;
+        const h = gameState.height;
+        const isFirst = cameraMode === 'first';
+        const baseHorizon = isFirst ? h * 0.34 : h * 0.27;
+        const horizonY = Math.max(125, Math.min(h * 0.46, baseHorizon + gameState.pitchOffset));
+        const bottomY = h;
+        const topWidth = Math.max(92, w * (isFirst ? 0.13 : 0.14));
+        const bottomWidth = Math.min(w * 0.98, Math.max(300, w * (isFirst ? 0.88 : 0.72)));
+        return { w, h, horizonY, bottomY, topWidth, bottomWidth, isFirst };
+      }
+
+      // Converte profundidade t em [0..1] (0 = horizonte, 1 = base da tela) para coordenadas de tela
+      function projectRoadPoint(t, laneNormX) {
+        const m = getRoadMetrics();
+        const clampedT = Math.max(0, Math.min(1.15, t));
+        // Em 1ª pessoa o olhar acompanha sutilmente o deslocamento lateral da moto
+        const camSteerParallax = m.isFirst ? (0.5 - player.x) * m.w * 0.14 * (1 - clampedT * 0.65) : 0;
+        const curveOffset = Math.sin(clampedT * Math.PI * 1.1 + gameState.roadScroll * 0.0018) * (m.w * 0.055) * Math.pow(clampedT, 1.4);
+        const y = m.horizonY + (m.bottomY - m.horizonY) * Math.pow(clampedT, 1.32);
+        const roadWidth = m.topWidth + (m.bottomWidth - m.topWidth) * Math.pow(clampedT, 1.25);
+        const centerX = m.w * 0.5 + curveOffset + camSteerParallax;
+        const x = centerX + (laneNormX - 0.5) * roadWidth;
+        const scale = 0.16 + 0.84 * Math.pow(clampedT, 1.25);
+        return { x, y, roadWidth, centerX, scale };
+      }
+
+      function getLaneCenterNorm(laneIndex) {
+        const margin = 0.13;
+        const usable = 1 - margin * 2;
+        return margin + ((laneIndex + 0.5) / LANE_COUNT) * usable;
+      }
+
+      // =========================================================================
+      // 6. SPAWN DE TRÁFEGO, OBSTÁCULOS, RAMPAS E VIATURAS POLICIAIS
+      // =========================================================================
+      const CAR_PALETTES = [
+        { body: '#3b82f6', roof: '#93c5fd' },
+        { body: '#eab308', roof: '#fef08a' },
+        { body: '#a855f7', roof: '#e9d5ff' },
+        { body: '#10b981', roof: '#a7f3d0' },
+        { body: '#ec4899', roof: '#fbcfe8' },
+        { body: '#f43f5e', roof: '#fecdd3' },
+        { body: '#64748b', roof: '#cbd5e1' }
+      ];
+
+      function spawnTraffic() {
+        const lane = Math.floor(Math.random() * LANE_COUNT);
+        const normX = getLaneCenterNorm(lane) + (Math.random() - 0.5) * 0.04;
+        const palette = CAR_PALETTES[Math.floor(Math.random() * CAR_PALETTES.length)];
+        // Alguns carros vão mais devagar, outros um pouco mais rápido, criando corte de faixa
+        const relSpeed = 140 + Math.random() * 140 + gameState.wantedLevel * 18;
+        gameState.traffic.push({
+          t: 0.03,
+          normX,
+          lane,
+          relSpeed,
+          passed: false,
+          color: palette.body,
+          roofColor: palette.roof,
+          isVan: Math.random() < 0.25
+        });
+      }
+
+      function spawnObstacle() {
+        const lane = Math.floor(Math.random() * LANE_COUNT);
+        const normX = getLaneCenterNorm(lane);
+        const types = ['cone', 'barricade'];
+        const type = types[Math.floor(Math.random() * types.length)];
+        gameState.obstacles.push({
+          t: 0.03,
+          normX,
+          lane,
+          type,
+          passed: false
+        });
+      }
+
+      function spawnRamp() {
+        const lane = Math.floor(Math.random() * LANE_COUNT);
+        const normX = getLaneCenterNorm(lane);
+        gameState.ramps.push({
+          t: 0.03,
+          normX,
+          lane,
+          triggered: false
+        });
+      }
+
+      function spawnPoliceCar(initialT = 0.05) {
+        if (gameState.policeCars.length >= Math.min(4, 1 + gameState.wantedLevel)) return;
+        const lane = Math.floor(Math.random() * LANE_COUNT);
+        gameState.policeCars.push({
+          t: initialT,
+          normX: getLaneCenterNorm(lane),
+          targetNormX: player.x,
+          sirenPhase: Math.random() * Math.PI * 2,
+          aggroTimer: 1.2 + Math.random() * 1.5
+        });
+      }
+
+      function addParticles(x, y, count, colors, speedRange = [60, 220], sizeRange = [2, 5]) {
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const spd = speedRange[0] + Math.random() * (speedRange[1] - speedRange[0]);
+          gameState.particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * spd,
+            vy: Math.sin(angle) * spd - 35,
+            size: sizeRange[0] + Math.random() * (sizeRange[1] - sizeRange[0]),
+            color: colors[Math.floor(Math.random() * colors.length)],
+            life: 0.28 + Math.random() * 0.35,
+            maxLife: 0.63
+          });
+        }
+      }
+
+      function addFloatingText(x, y, text, color = '#fbbf24') {
+        gameState.floatingTexts.push({
+          x,
+          y,
+          vy: -55,
+          text,
+          color,
+          life: 0.95,
+          maxLife: 0.95
+        });
+      }
+
+      // =========================================================================
+      // 7. ATUALIZAÇÃO DA LÓGICA DO JOGO
+      // =========================================================================
+      function triggerGameOver(title, reason, isCaughtByPolice = false) {
+        if (gameState.mode === 'gameover') return;
+        gameState.mode = 'gameover';
+        SoundEngine.updateEngine(false, 0, false, false);
+        SoundEngine.crash();
+
+        gameState.screenShake = 18;
+        gameState.flashColor = isCaughtByPolice ? '#3b82f6' : '#ef4444';
+        gameState.flashAlpha = 0.55;
+
+        const finalScore = Math.floor(gameState.score);
+        let isNewRecord = false;
+        if (finalScore > recordScore) {
+          recordScore = finalScore;
+          isNewRecord = true;
+          safeSetStorage(STORAGE_KEYS.RECORD, recordScore);
+        }
+
+        updateRecordLabels();
+        ui.newRecordBanner.classList.toggle('hidden', !isNewRecord);
+        ui.gameoverTitle.textContent = title;
+        ui.gameoverReason.textContent = reason;
+        ui.goScore.textContent = finalScore.toLocaleString('pt-BR');
+        ui.goMaxGrau.textContent = `${gameState.bestGrauTime.toFixed(1)}s`;
+        ui.goDist.textContent = `${Math.floor(gameState.distance)}m`;
+
+        ui.hud.classList.add('hidden');
+        ui.touchControls.classList.add('hidden');
+        ui.btnPauseToggle.classList.add('hidden');
+        ui.gameoverScreen.classList.remove('hidden');
+      }
+
+      function updateGame(dt) {
+        gameState.time += dt;
+
+        // Decaimento de tremor e flash de tela
+        if (gameState.screenShake > 0) {
+          gameState.screenShake = Math.max(0, gameState.screenShake - dt * 42);
+        }
+        if (gameState.flashAlpha > 0) {
+          gameState.flashAlpha = Math.max(0, gameState.flashAlpha - dt * 1.4);
+        }
+
+        // Animação sutil da cena no menu inicial
+        if (gameState.mode === 'menu') {
+          gameState.roadScroll += 220 * dt;
+          gameState.buildings.forEach((b) => {
+            b.depth += 0.22 * dt;
+            if (b.depth > 1.05) b.depth = 0.02;
+          });
+          SoundEngine.updateEngine(false, 0, false, false);
+          return;
+        }
+
+        if (gameState.mode !== 'playing') {
+          SoundEngine.updateEngine(false, 0, false, false);
+          return;
+        }
+
+        // --- CONTROLE DE VELOCIDADE E TURBO / NITRO ---
+        const wantsNitro = input.nitro && player.nitro > 1.5;
+        player.nitroActive = wantsNitro;
+
+        if (wantsNitro) {
+          player.nitro = Math.max(0, player.nitro - dt * 34);
+        } else {
+          const regenRate = player.isGrau ? 14 : 9.5;
+          player.nitro = Math.min(100, player.nitro + dt * regenRate);
+        }
+
+        const levelBonusSpeed = (gameState.wantedLevel - 1) * 28;
+        let targetSpeed = player.speed;
+
+        if (wantsNitro) {
+          targetSpeed = player.maxSpeed + levelBonusSpeed + 140;
+        } else if (input.up) {
+          targetSpeed = Math.min(player.maxSpeed + levelBonusSpeed, player.speed + 360 * dt);
+        } else if (input.down) {
+          targetSpeed = Math.max(player.minSpeed, player.speed - 420 * dt);
+        } else {
+          const cruiseSpeed = 450 + levelBonusSpeed;
+          if (player.speed < cruiseSpeed) {
+            player.speed = Math.min(cruiseSpeed, player.speed + 180 * dt);
+          } else {
+            player.speed = Math.max(cruiseSpeed, player.speed - 110 * dt);
+          }
+        }
+
+        if (wantsNitro) {
+          player.speed += (targetSpeed - player.speed) * Math.min(1, dt * 8);
+        } else if (input.up) {
+          player.speed = targetSpeed;
+        } else if (input.down) {
+          player.speed = targetSpeed;
+        }
+
+        const effectiveSpeed = player.speed * (player.airZ > 4 ? 1.12 : 1.0);
+        gameState.roadScroll += effectiveSpeed * dt;
+        const metersDelta = (effectiveSpeed * dt) / 28;
+        gameState.distance += metersDelta;
+
+        // Nível de perseguição sobe conforme a distância
+        if (gameState.distance >= gameState.nextWantedDist && gameState.wantedLevel < 5) {
+          gameState.wantedLevel += 1;
+          gameState.nextWantedDist += 360 + gameState.wantedLevel * 90;
+          SoundEngine.levelUp();
+          showCallout(`🚨 PERSEGUIÇÃO NÍVEL ${gameState.wantedLevel}!`);
+          spawnPoliceCar(0.06);
+        }
+
+        // --- DESVIO LATERAL ENTRE FAIXAS ---
+        const steerAccel = player.isGrau ? 1.45 : 2.15;
+        let steerDir = 0;
+        if (input.left) steerDir -= 1;
+        if (input.right) steerDir += 1;
+
+        if (steerDir !== 0) {
+          player.vx += steerDir * steerAccel * dt * 3.4;
+        } else {
+          player.vx *= Math.pow(0.0015, dt);
+        }
+        player.vx = Math.max(-1.15, Math.min(1.15, player.vx));
+        player.x += player.vx * dt;
+
+        // Limites laterais da pista (cair na sarjeta / muro lateral)
+        if (player.x < 0.08) {
+          player.x = 0.08;
+          player.vx = Math.max(0, -player.vx * 0.4);
+          gameState.screenShake = Math.max(gameState.screenShake, 5);
+        } else if (player.x > 0.92) {
+          player.x = 0.92;
+          player.vx = Math.min(0, -player.vx * 0.4);
+          gameState.screenShake = Math.max(gameState.screenShake, 5);
+        }
+
+        // --- MECÂNICA DE GRAU (EMPINAR COM EQUILÍBRIO E MULTIPLICADOR) ---
+        // W / Seta Cima também puxa/mantém o grau quando pressionado junto com Espaço ou em alta velocidade
+        const wantsGrau = input.grau;
+        const canStartGrau = wantsGrau && player.airZ <= 1;
+        const wasGrau = player.isGrau;
+
+        if (canStartGrau) {
+          if (!wasGrau) {
+            player.isGrau = true;
+            player.balance = (Math.random() - 0.5) * 0.22;
+            player.balanceVel = (Math.random() - 0.5) * 0.3;
+            SoundEngine.grauStart();
+            showCallout('⚡ MANDOU O GRAU!');
+          }
+
+          gameState.currentGrauTime += dt;
+          if (gameState.currentGrauTime > gameState.bestGrauTime) {
+            gameState.bestGrauTime = gameState.currentGrauTime;
+          }
+
+          // Perturbação natural do equilíbrio + controle (Esquerda/Direita e Cima/Baixo)
+          const naturalDrift = Math.sin(gameState.time * 3.2) * 0.52 + (Math.random() - 0.5) * 0.42;
+          let balanceControl = 0;
+          if (input.left) balanceControl -= 1.55;
+          if (input.right) balanceControl += 1.55;
+          if (input.up) balanceControl -= 0.45; // Puxa mais p/ trás
+          if (input.down) balanceControl += 0.65; // Joga a frente p/ equilibrar
+
+          player.balanceVel += (naturalDrift + balanceControl) * dt;
+          player.balanceVel *= Math.pow(0.22, dt);
+          player.balance += player.balanceVel * dt;
+
+          // Ângulo visual da moto empinada
+          const targetWheelie = -0.44 - Math.max(-0.24, Math.min(0.24, player.balance * 0.24));
+          player.wheelieAngle += (targetWheelie - player.wheelieAngle) * Math.min(1, dt * 12);
+
+          // Multiplicador cresce enquanto o grau é mantido
+          const grauBonus = Math.min(4.0, 1.0 + gameState.currentGrauTime * 0.45);
+          gameState.multiplier = Number((1.0 + grauBonus).toFixed(1));
+          gameState.score += metersDelta * 14 * gameState.multiplier;
+
+          // Perde o equilíbrio se a barra de equilíbrio bater nos extremos (virar RL / cair)
+          if (Math.abs(player.balance) >= 1.0) {
+            const reason = player.balance < 0
+              ? 'Você passou do ponto (RL) e virou para trás!'
+              : 'Você jogou a frente com força e perdeu o grau!';
+            triggerGameOver('Queda no Grau!', reason, false);
+            return;
+          }
+        } else {
+          player.isGrau = false;
+          gameState.currentGrauTime = 0;
+          player.balance += (0 - player.balance) * Math.min(1, dt * 10);
+          player.balanceVel = 0;
+          const targetAirPitch = player.airZ > 2 ? -0.22 : 0;
+          player.wheelieAngle += (targetAirPitch - player.wheelieAngle) * Math.min(1, dt * 11);
+          // Multiplicador volta suavemente para 1.0x fora do grau
+          gameState.multiplier = Math.max(1.0, Number((gameState.multiplier - dt * 1.4).toFixed(1)));
+        }
+
+        // Inclinação da câmera em 1ª pessoa acompanha o grau, a rampa e o turbo
+        const grauPitch = player.isGrau ? 58 + player.balance * 14 : 0;
+        const jumpPitch = player.airZ > 1 ? Math.min(48, player.airVz * 0.14) : 0;
+        const targetPitch = cameraMode === 'first' ? grauPitch + jumpPitch : 0;
+        gameState.pitchOffset += (targetPitch - gameState.pitchOffset) * Math.min(1, dt * 10);
+            player.airVz = 0;
+            const pt = projectRoadPoint(0.84, player.x);
+            addParticles(pt.x, pt.y, 12, ['#fbbf24', '#f97316', '#ffffff'], [50, 180], [2, 4]);
+          }
+        }
+
+        // --- PARTÍCULAS DA MOTO (TURBO / GRAU) ---
+        const motoScreenPt = projectRoadPoint(0.84, player.x);
+        const motoDrawY = motoScreenPt.y - player.airZ;
+        if (player.nitroActive) {
+          addParticles(
+            motoScreenPt.x - 14 * motoScreenPt.scale,
+            motoDrawY - 6 * motoScreenPt.scale,
+            2,
+            ['#fbbf24', '#f97316', '#ef4444'],
+            [40, 140],
+            [3, 6]
+          );
+        } else if (player.isGrau && player.airZ <= 1 && Math.random() < 0.55) {
+          addParticles(
+            motoScreenPt.x,
+            motoDrawY + 2 * motoScreenPt.scale,
+            1,
+            ['#fde047', '#fb923c'],
+            [25, 90],
+        // --- ATUALIZAÇÃO DOS PRÉDIOS E POSTES LATERAIS ---
+        gameState.buildings.forEach((b) => {
+          b.depth += (effectiveSpeed / 1550) * dt;
+          if (b.depth > 1.08) {
+            b.depth = 0.01;
+            b.widthFactor = 0.65 + Math.random() * 0.75;
+            b.heightFactor = 0.45 + Math.random() * 0.95;
+            b.hasNeon = Math.random() > 0.42;
+          }
+        });
+
+        gameState.poles.forEach((p) => {
+          p.depth += (effectiveSpeed / 1100) * dt;
+          if (p.depth > 1.12) {
+            p.depth = 0.02;
+          }
+        });
+
+        // --- SPAWN E ATUALIZAÇÃO DE TRÁFEGO ---
+        gameState.spawnTimers.traffic -= dt;
+        if (gameState.spawnTimers.traffic <= 0) {
+          spawnTraffic();
+          const baseInterval = Math.max(0.42, 1.15 - gameState.wantedLevel * 0.12);
+          gameState.spawnTimers.traffic = baseInterval * (0.7 + Math.random() * 0.65);
+        }
+
+        for (let i = gameState.traffic.length - 1; i >= 0; i--) {
+          const car = gameState.traffic[i];
+          const approachRate = ((effectiveSpeed - car.relSpeed) / 1450) * dt;
+          car.t += Math.max(0.04 * dt, approachRate);
+
+          // Verifica quase batida (near-miss) quando passa perto do jogador
+          if (!car.passed && car.t >= 0.84) {
+            car.passed = true;
+            const dx = Math.abs(car.normX - player.x);
+            if (dx > 0.08 && dx < 0.20 && player.nearMissCooldown <= 0) {
+              player.nearMissCooldown = 0.75;
+              const bonus = Math.round(150 * gameState.multiplier);
+              gameState.score += bonus;
+              player.nitro = Math.min(100, player.nitro + 12);
+              SoundEngine.nearMiss();
+              const p = projectRoadPoint(0.84, player.x);
+              addFloatingText(p.x, p.y - 55, `CORTE +${bonus}`, '#38bdf8');
+            }
+          }
+
+          // Colisão com a moto quando não está alto o suficiente sobre a rampa
+          if (player.invulnTimer <= 0 && player.airZ < 26 && car.t > 0.77 && car.t < 0.91) {
+            if (Math.abs(car.normX - player.x) < 0.085) {
+              const p = projectRoadPoint(0.84, player.x);
+              addParticles(p.x, p.y - 12, 26, ['#ef4444', '#f97316', '#fde047'], [90, 280], [3, 7]);
+              triggerGameOver('Batida no Trânsito!', 'Você colidiu com um carro na pista!', false);
+              return;
+            }
+          }
+
+          if (car.t > 1.15 || car.t < -0.05) {
+            gameState.traffic.splice(i, 1);
+          }
+        }
+
+        // --- SPAWN E ATUALIZAÇÃO DE OBSTÁCULOS ---
+        gameState.spawnTimers.obstacle -= dt;
+        if (gameState.spawnTimers.obstacle <= 0) {
+          spawnObstacle();
+          gameState.spawnTimers.obstacle = Math.max(1.15, 2.5 - gameState.wantedLevel * 0.22) * (0.75 + Math.random() * 0.6);
+        }
+
+        for (let i = gameState.obstacles.length - 1; i >= 0; i--) {
+          const obs = gameState.obstacles[i];
+          obs.t += (effectiveSpeed / 1450) * dt;
+
+          if (player.invulnTimer <= 0 && player.airZ < 22 && obs.t > 0.79 && obs.t < 0.90) {
+            if (Math.abs(obs.normX - player.x) < 0.075) {
+              const p = projectRoadPoint(0.84, player.x);
+              addParticles(p.x, p.y - 10, 22, ['#f97316', '#fbbf24', '#ffffff'], [80, 240], [3, 6]);
+              triggerGameOver('Obstáculo na Pista!', 'Você atingiu um bloqueio/cone em alta velocidade!', false);
+              return;
+            }
+          }
+
+          if (obs.t > 1.15) {
+            gameState.obstacles.splice(i, 1);
+          }
+        }
+
+        // --- SPAWN E ATUALIZAÇÃO DE RAMPAS ---
+        gameState.spawnTimers.ramp -= dt;
+        if (gameState.spawnTimers.ramp <= 0) {
+          spawnRamp();
+          gameState.spawnTimers.ramp = 3.2 + Math.random() * 2.2;
+        }
+
+        for (let i = gameState.ramps.length - 1; i >= 0; i--) {
+          const ramp = gameState.ramps[i];
+          ramp.t += (effectiveSpeed / 1450) * dt;
+
+          if (!ramp.triggered && player.airZ <= 2 && ramp.t > 0.78 && ramp.t < 0.92) {
+            if (Math.abs(ramp.normX - player.x) < 0.11) {
+              ramp.triggered = true;
+              player.airVz = 285;
+              player.airZ = Math.max(player.airZ, 4);
+              const rampBonus = Math.round(250 * gameState.multiplier);
+              gameState.score += rampBonus;
+              player.nitro = Math.min(100, player.nitro + 22);
+              SoundEngine.rampJump();
+              showCallout(`🚀 VOO DE RAMPA +${rampBonus}!`);
+              const p = projectRoadPoint(0.84, player.x);
+              addFloatingText(p.x, p.y - 70, `RAMPA +${rampBonus}`, '#fde047');
+              addParticles(p.x, p.y, 14, ['#fbbf24', '#38bdf8', '#ffffff'], [60, 200], [2, 5]);
+            }
+          }
+
+          if (ramp.t > 1.15) {
+            gameState.ramps.splice(i, 1);
+          }
+        }
+
+        // --- ATUALIZAÇÃO DAS VIATURAS POLICIAIS ---
+        gameState.spawnTimers.police -= dt;
+        if (gameState.spawnTimers.police <= 0) {
+          spawnPoliceCar(0.05);
+          gameState.spawnTimers.police = 5.5;
+        }
+
+        for (let i = gameState.policeCars.length - 1; i >= 0; i--) {
+          const cop = gameState.policeCars[i];
+          cop.sirenPhase += dt * 16;
+          cop.aggroTimer -= dt;
+
+          if (cop.aggroTimer <= 0) {
+            cop.aggroTimer = 0.65 + Math.random() * 0.7;
+            // Tenta fechar o cerco na faixa do jogador
+            cop.targetNormX = player.x + (Math.random() - 0.5) * 0.08;
+          }
+
+          const copSteerSpeed = 0.65 + gameState.wantedLevel * 0.14;
+          cop.normX += (cop.targetNormX - cop.normX) * Math.min(1, dt * copSteerSpeed);
+
+          // A viatura se aproxima ou recua conforme a velocidade e o turbo do jogador
+          const relativePoliceSpeed = (player.nitroActive ? -140 : 48 + gameState.wantedLevel * 12) + Math.sin(gameState.time * 1.7 + i) * 35;
+          cop.t += (relativePoliceSpeed / 1200) * dt;
+          cop.t = Math.max(0.18, Math.min(0.96, cop.t));
+
+          // Se a viatura encostar na moto por muito tempo / fechar o cerco perto da base
+          if (player.invulnTimer <= 0 && player.airZ < 24 && cop.t > 0.87 && Math.abs(cop.normX - player.x) < 0.075) {
+            const p = projectRoadPoint(0.84, player.x);
+            addParticles(p.x, p.y - 12, 24, ['#3b82f6', '#ef4444', '#ffffff'], [80, 240], [3, 6]);
+            triggerGameOver('Encurralado pela Polícia!', 'Uma viatura fechou o cerco e encerrou a fuga!', true);
+            return;
+          }
+        }
+
+        // --- PARTÍCULAS E TEXTOS FLUTUANTES ---
+        for (let i = gameState.particles.length - 1; i >= 0; i--) {
+          const pt = gameState.particles[i];
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.vy += 260 * dt;
+          pt.life -= dt;
+          if (pt.life <= 0) gameState.particles.splice(i, 1);
+        }
+
+        for (let i = gameState.floatingTexts.length - 1; i >= 0; i--) {
+          const ft = gameState.floatingTexts[i];
+          ft.y += ft.vy * dt;
+          ft.life -= dt;
+          if (ft.life <= 0) gameState.floatingTexts.splice(i, 1);
+        }
+
+        // --- ÁUDIO CONTÍNUO E ATUALIZAÇÃO DO HUD ---
+        const speedRatio = Math.max(0, Math.min(1, (player.speed - player.minSpeed) / (player.maxSpeed - player.minSpeed)));
+        SoundEngine.updateEngine(true, speedRatio, player.isGrau, player.nitroActive);
+        SoundEngine.updateSiren(dt, true, gameState.wantedLevel);
+
+        syncHud();
+      }
+
+      function syncHud() {
+        ui.hudScore.textContent = Math.floor(gameState.score).toLocaleString('pt-BR');
+        ui.hudDist.textContent = `${Math.floor(gameState.distance)}m`;
+        ui.hudMultiplier.textContent = `${gameState.multiplier.toFixed(1)}x`;
+        const kmh = Math.round(player.speed * 0.28);
+        ui.hudSpeed.textContent = `${kmh} km/h`;
+        ui.hudWanted.textContent = `PERSEGUIÇÃO NV. ${gameState.wantedLevel}`;
+
+        const nitroRounded = Math.round(player.nitro);
+        ui.hudNitroBar.style.width = `${nitroRounded}%`;
+        ui.hudNitroPct.textContent = `${nitroRounded}%`;
+
+        if (gameState.wantedLevel >= 3) {
+          ui.hudPoliceBox.classList.add('siren-alert');
+        } else {
+          ui.hudPoliceBox.classList.remove('siren-alert');
+        }
+
+        if (player.isGrau) {
+          ui.hudGrauPanel.classList.remove('hidden');
+          const nearLimit = Math.abs(player.balance) > 0.72;
+          ui.hudGrauBonus.textContent = nearLimit
+            ? `⚠️ NO LIMITE! ${gameState.multiplier.toFixed(1)}x`
+            : `${gameState.multiplier.toFixed(1)}x (${gameState.currentGrauTime.toFixed(1)}s)`;
+          // Converte balance [-1..1] para [6%..94%]
+          const markerPct = 50 + Math.max(-44, Math.min(44, player.balance * 44));
+          ui.hudBalanceMarker.style.left = `${markerPct}%`;
+        } else {
+          ui.hudGrauPanel.classList.add('hidden');
+        }
+
+        // Alerta de proximidade policial ou grau perigoso
+        const closeCop = gameState.policeCars.some((c) => c.t > 0.76 && Math.abs(c.normX - player.x) < 0.14);
+        const dangerGrau = player.isGrau && Math.abs(player.balance) > 0.74;
+        if (closeCop || dangerGrau) {
+          ui.hudDangerAlert.classList.remove('hidden');
+          ui.hudDangerText.textContent = dangerGrau
+            ? '⚠️ QUASE VIRANDO RL! EQUILIBRE!'
+            : '🚨 VIATURA PRÓXIMA! CORTE OU USE TURBO!';
+        } else {
+          ui.hudDangerAlert.classList.add('hidden');
+        }
+      }
+
+      // =========================================================================
+      // 8. RENDERIZAÇÃO EM CANVAS 2D (ESTÉTICA URBANA, RUA, MOTO, VIATURAS)
+      // =========================================================================
+      function drawSkyAndCity(m) {
+        const isSunset = selectedTheme === 'sunset';
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, m.horizonY);
+
+        if (isSunset) {
+          skyGrad.addColorStop(0, '#120826');
+          skyGrad.addColorStop(0.45, '#581c87');
+          skyGrad.addColorStop(0.78, '#ea580c');
+          skyGrad.addColorStop(1, '#fbbf24');
+        } else {
+          skyGrad.addColorStop(0, '#040711');
+          skyGrad.addColorStop(0.55, '#0f172a');
+          skyGrad.addColorStop(1, '#1e1b4b');
+        }
+
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, m.w, m.horizonY + 4);
+
+        // Sol ou lua estilizada no horizonte
+        const sunX = m.w * 0.5;
+        const sunY = m.horizonY - (isSunset ? 18 : 38);
+        const sunRadius = Math.min(m.w, m.h) * (isSunset ? 0.09 : 0.055);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(sunX, sunY, sunRadius, 0, Math.PI * 2);
+        ctx.fillStyle = isSunset ? 'rgba(254, 240, 138, 0.85)' : 'rgba(226, 232, 240, 0.85)';
+        ctx.shadowColor = isSunset ? '#fb923c' : '#38bdf8';
+        ctx.shadowBlur = 32;
+        ctx.fill();
+        ctx.restore();
+
+        // Prédios laterais em perspectiva
+        const sortedBuildings = [...gameState.buildings].sort((a, b) => a.depth - b.depth);
+        sortedBuildings.forEach((b) => {
+          const t = Math.max(0.02, Math.min(1.08, b.depth));
+          const roadPt = projectRoadPoint(t, 0.5);
+          const scale = 0.14 + 0.86 * Math.pow(t, 1.25);
+          const bw = (m.w * 0.11) * b.widthFactor * scale;
+          const bh = (m.horizonY * 0.88) * b.heightFactor * scale;
+
+          const edgeOffset = roadPt.roadWidth * 0.52 + bw * 0.52;
+          const bx = b.side === 'left' ? roadPt.centerX - edgeOffset : roadPt.centerX + edgeOffset;
+          const by = roadPt.y - bh;
+
+          ctx.fillStyle = isSunset ? '#17112b' : '#090d1a';
+          ctx.fillRect(bx - bw * 0.5, by, bw, bh + 12);
+
+          // Janelas iluminadas
+          const cols = Math.max(2, Math.floor(bw / (10 * scale + 2)));
+          const rows = Math.max(2, Math.floor(bh / (14 * scale + 2)));
+          for (let r = 1; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              const hash = Math.sin(b.windowSeed + r * 19.7 + c * 7.3);
+              if (hash > 0.25) {
+                const wx = bx - bw * 0.42 + (c / Math.max(1, cols - 1)) * (bw * 0.84);
+                const wy = by + (r / rows) * (bh * 0.86);
+                ctx.fillStyle = isSunset
+                  ? (hash > 0.65 ? 'rgba(251, 191, 36, 0.6)' : 'rgba(244, 114, 182, 0.45)')
+                  : (hash > 0.65 ? 'rgba(56, 189, 248, 0.55)' : 'rgba(168, 85, 247, 0.45)');
+                ctx.fillRect(wx, wy, Math.max(2, 4 * scale), Math.max(2, 5 * scale));
+              }
+            }
+          }
+
+          // Faixa de neon no topo de alguns prédios
+          if (b.hasNeon) {
+            ctx.fillStyle = b.side === 'left' ? 'rgba(249, 115, 22, 0.7)' : 'rgba(34, 211, 238, 0.7)';
+            ctx.fillRect(bx - bw * 0.48, by + 2 * scale, bw * 0.96, Math.max(2, 3 * scale));
+          }
+        });
+
+        // Postes de iluminação urbana em 3D passando pelas laterais da pista
+        const sortedPoles = [...gameState.poles].sort((a, b) => a.depth - b.depth);
+        sortedPoles.forEach((pole) => {
+          const t = Math.max(0.03, Math.min(1.12, pole.depth));
+          const roadPt = projectRoadPoint(t, 0.5);
+          const s = 0.15 + 0.85 * Math.pow(t, 1.25);
+          const edgeX = pole.side === 'left'
+            ? roadPt.centerX - roadPt.roadWidth * 0.54
+            : roadPt.centerX + roadPt.roadWidth * 0.54;
+          const poleH = 86 * s;
+          const armDir = pole.side === 'left' ? 1 : -1;
+
+          ctx.save();
+          ctx.strokeStyle = isSunset ? '#27203d' : '#1e293b';
+          ctx.lineWidth = Math.max(1.5, 4.2 * s);
+          ctx.beginPath();
+          ctx.moveTo(edgeX, roadPt.y);
+          ctx.lineTo(edgeX, roadPt.y - poleH);
+          ctx.lineTo(edgeX + armDir * 16 * s, roadPt.y - poleH * 0.96);
+          ctx.stroke();
+
+          // Luminária com brilho
+          const lampX = edgeX + armDir * 16 * s;
+          const lampY = roadPt.y - poleH * 0.96;
+          ctx.fillStyle = isSunset ? '#fde68a' : '#7dd3fc';
+          ctx.beginPath();
+          ctx.arc(lampX, lampY, Math.max(2, 4.5 * s), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+      }
+      function drawFirstPersonCockpit() {
+        const bike = getSelectedBike();
+        const m = getRoadMetrics();
+        const w = m.w;
+        const h = m.h;
+
+        // Linhas de velocidade nas bordas quando o Turbo / Nitro está ativo
+        if (player.nitroActive) {
+          ctx.save();
+          const lines = 22;
+          for (let i = 0; i < lines; i++) {
+            const sideLeft = i % 2 === 0;
+            const progress = ((gameState.time * 4.5 + i * 0.17) % 1);
+            const yPos = m.horizonY + progress * (h - m.horizonY);
+            const xEdge = sideLeft
+              ? Math.random() * (w * 0.22)
+              : w - Math.random() * (w * 0.22);
+            const len = 28 + progress * 75;
+            ctx.strokeStyle = i % 3 === 0 ? 'rgba(251, 191, 36, 0.7)' : 'rgba(249, 115, 22, 0.55)';
+            ctx.lineWidth = 1.5 + progress * 2.2;
+            ctx.beginPath();
+            ctx.moveTo(xEdge, yPos);
+            ctx.lineTo(xEdge + (sideLeft ? 8 : -8), yPos + len);
+            ctx.stroke();
+          }
+
+          // Vinheta quente de turbo nas bordas
+          const vig = ctx.createRadialGradient(w * 0.5, h * 0.45, w * 0.22, w * 0.5, h * 0.5, w * 0.72);
+          vig.addColorStop(0, 'rgba(249, 115, 22, 0)');
+          vig.addColorStop(1, 'rgba(249, 115, 22, 0.24)');
+          ctx.fillStyle = vig;
+          ctx.fillRect(0, 0, w, h);
+          ctx.restore();
+        }
+
+        // O guidão e o painel sobem quando o piloto puxa o grau e inclinam lateralmente
+        const grauLift = player.isGrau ? Math.min(72, Math.abs(player.wheelieAngle) * 135) : player.airZ * 0.35;
+        const steerShiftX = -player.vx * 36 + player.balance * 24;
+        const steerRoll = -player.vx * 0.08 + player.balance * 0.14;
+        const baseScale = Math.max(0.72, Math.min(1.25, w / 920));
+
+        ctx.save();
+        ctx.translate(w * 0.5 + steerShiftX, h - grauLift);
+        ctx.rotate(steerRoll);
+        ctx.scale(baseScale, baseScale);
+
+        // Mesa superior / carenagem frontal compacta em perspectiva
+        ctx.fillStyle = '#0b0f19';
+        ctx.beginPath();
+        ctx.moveTo(-135, -30);
+        ctx.lineTo(135, -30);
+        ctx.lineTo(185, 85);
+        ctx.lineTo(-185, 85);
+        ctx.closePath();
+        ctx.fill();
+
+        // Faixa de cor da moto escolhida na mesa/carenagem
+        ctx.fillStyle = bike.primary;
+        ctx.beginPath();
+        ctx.moveTo(-78, -24);
+        ctx.lineTo(78, -24);
+        ctx.lineTo(96, 12);
+        ctx.lineTo(-96, 12);
+        ctx.closePath();
+        ctx.fill();
+
+        // Retrovisores esquerdo e direito nas pontas do guidão
+        const drawMirror = (dir) => {
+          const mx = dir * 235;
+          const my = -82;
+          ctx.save();
+          ctx.strokeStyle = '#94a3b8';
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.moveTo(dir * 165, -48);
+          ctx.lineTo(mx, my + 12);
+          ctx.stroke();
+
+          ctx.fillStyle = '#0f172a';
+          ctx.strokeStyle = bike.primary;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.roundRect(mx - 34, my - 18, 68, 34, 8);
+          ctx.fill();
+          ctx.stroke();
+
+          // Reflexo de asfalto / viatura no espelho
+          ctx.fillStyle = selectedTheme === 'sunset' ? '#312e81' : '#0f172a';
+          ctx.fillRect(mx - 28, my - 12, 56, 22);
+          const copNear = gameState.policeCars.some((c) => c.t > 0.55);
+          if (copNear) {
+            const flashRed = Math.sin(gameState.time * 18) > 0;
+            ctx.fillStyle = flashRed ? '#ef4444' : '#3b82f6';
+            ctx.beginPath();
+            ctx.arc(mx, my - 1, 7, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        };
+
+        drawMirror(-1);
+        drawMirror(1);
+
+        // Barra do guidão
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 11;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-250, -48);
+        ctx.lineTo(250, -48);
+        ctx.stroke();
+
+        // Painel digital central em perspectiva (velocidade + indicador de grau/turbo)
+        ctx.fillStyle = '#020617';
+        ctx.strokeStyle = player.nitroActive ? '#fb923c' : 'rgba(148, 163, 184, 0.45)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(-64, -76, 128, 44, 10);
+        ctx.fill();
+        ctx.stroke();
+
+        const kmh = Math.round(player.speed * 0.28);
+        ctx.font = '700 18px "Chakra Petch", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = player.nitroActive ? '#fb923c' : '#38bdf8';
+        ctx.fillText(`${kmh} KM/H`, 0, -52);
+
+        ctx.font = '700 10px "Chakra Petch", sans-serif';
+        ctx.fillStyle = player.isGrau ? '#fde047' : '#94a3b8';
+        ctx.fillText(player.isGrau ? `GRAU ${gameState.multiplier.toFixed(1)}x` : 'GRAU 1 • 1ª PESSOA', 0, -37);
+
+        // Manoplas e mãos/luvas do piloto nas extremidades
+        const drawGlove = (dir) => {
+          const gx = dir * 238;
+          const gy = -48;
+          ctx.fillStyle = '#1e293b';
+          ctx.beginPath();
+          ctx.roundRect(gx - 22, gy - 12, 44, 24, 8);
+          ctx.fill();
+
+          // Luva esportiva com detalhe da cor da moto
+          ctx.fillStyle = '#0f172a';
+          ctx.strokeStyle = bike.primary;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.roundRect(gx - 24, gy - 16, 48, 34, 12);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = bike.secondary;
+          ctx.fillRect(gx - 14, gy - 4, 28, 4);
+        };
+
+        drawGlove(-1);
+        drawGlove(1);
+
+        ctx.restore();
+      }
+
+      function renderScene() {
+        const m = getRoadMetrics();
+        ctx.save();
+
+        if (gameState.screenShake > 0) {
+          const sx = (Math.random() - 0.5) * gameState.screenShake;
+          const sy = (Math.random() - 0.5) * gameState.screenShake;
+          ctx.translate(sx, sy);
+        }
+
+        drawSkyAndCity(m);
+        drawRoad(m);
+
+        // Reflexo colorido do giroflex policial no asfalto quando há viatura perto
+        const leadingCop = gameState.policeCars.reduce((best, cur) => (!best || cur.t > best.t ? cur : best), null);
+        if (leadingCop && leadingCop.t > 0.35) {
+          const copPt = projectRoadPoint(leadingCop.t, leadingCop.normX);
+          const redGlow = Math.sin(leadingCop.sirenPhase) > 0;
+          const glowGrad = ctx.createRadialGradient(copPt.x, copPt.y, 4, copPt.x, copPt.y, 95 * copPt.scale);
+          glowGrad.addColorStop(0, redGlow ? 'rgba(239, 68, 68, 0.34)' : 'rgba(59, 130, 246, 0.34)');
+          glowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = glowGrad;
+          ctx.fillRect(0, m.horizonY, m.w, m.h - m.horizonY);
+        }
+
+        // Ordena entidades por profundidade t para sobreposição correta
+        const renderables = [];
+        gameState.ramps.forEach((r) => renderables.push({ t: r.t, draw: () => drawRamp(r) }));
+        gameState.obstacles.forEach((o) => renderables.push({ t: o.t, draw: () => drawObstacle(o) }));
+        gameState.traffic.forEach((c) => renderables.push({ t: c.t, draw: () => drawTrafficCar(c) }));
+        gameState.policeCars.forEach((p) => renderables.push({ t: p.t, draw: () => drawPoliceCar(p) }));
+
+        // Em 3ª pessoa (ou no menu inicial), desenha a moto completa na pista
+        if (gameState.mode === 'menu' || cameraMode === 'third') {
+          renderables.push({ t: 0.84, draw: () => drawPlayerBike() });
+        }
+
+        renderables.sort((a, b) => a.t - b.t);
+        renderables.forEach((item) => item.draw());
+
+        drawParticlesAndTexts();
+
+        // Em 1ª pessoa durante a corrida/pausa, renderiza guidão, retrovisores, painel e luvas
+        if (gameState.mode !== 'menu' && cameraMode === 'first') {
+          drawFirstPersonCockpit();
+        }
+
+        // Flash de impacto / alerta
+        if (gameState.flashAlpha > 0) {
+          ctx.fillStyle = gameState.flashColor;
+          ctx.globalAlpha = gameState.flashAlpha;
+          ctx.fillRect(0, 0, m.w, m.h);
+          ctx.globalAlpha = 1;
+        }
+
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // 9. LOOP PRINCIPAL E REDIMENSIONAMENTO RESPONSIVO DO CANVAS
+      // =========================================================================
+      function resizeCanvas() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        gameState.width = window.innerWidth;
+        gameState.height = window.innerHeight;
+        canvas.width = Math.floor(gameState.width * dpr);
+        canvas.height = Math.floor(gameState.height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        renderScene();
+      }
+
+      let lastTimestamp = 0;
+      function gameLoop(timestamp) {
+        if (!lastTimestamp) lastTimestamp = timestamp;
+        const rawDt = (timestamp - lastTimestamp) / 1000;
+        lastTimestamp = timestamp;
+        const dt = Math.min(0.05, Math.max(0.001, rawDt));
+
+        updateGame(dt);
+        renderScene();
+
+        window.requestAnimationFrame(gameLoop);
+      }
+
+      // =========================================================================
+      // 10. CONTROLES (TECLADO E TOUCH) + NAVEGAÇÃO DE TELAS
+      // =========================================================================
+      function startNewGame() {
+        SoundEngine.unlock();
+        resetGameEntities();
+        gameState.mode = 'playing';
+
+        ui.startScreen.classList.add('hidden');
+        ui.gameoverScreen.classList.add('hidden');
+        ui.pauseModal.classList.add('hidden');
+        ui.hud.classList.remove('hidden');
+        ui.touchControls.classList.remove('hidden');
+        ui.btnCameraToggle.classList.remove('hidden');
+        ui.btnPauseToggle.classList.remove('hidden');
+        ui.pauseLabel.textContent = 'Pausar';
+
+        refreshCameraLabels();
+        syncHud();
+        showCallout(`🏍️ FUGA INICIADA (${cameraMode === 'first' ? '1ª PESSOA' : '3ª PESSOA'})!`);
+      }
+
+      function togglePause() {
+        if (gameState.mode === 'playing') {
+          gameState.mode = 'paused';
+          ui.pauseModal.classList.remove('hidden');
+          ui.pauseLabel.textContent = 'Continuar';
+          SoundEngine.updateEngine(false, 0, false, false);
+        } else if (gameState.mode === 'paused') {
+          gameState.mode = 'playing';
+          ui.pauseModal.classList.add('hidden');
+          ui.pauseLabel.textContent = 'Pausar';
+          lastTimestamp = performance.now();
+        }
+      }
+
+      function returnToStartMenu() {
+        gameState.mode = 'menu';
+        SoundEngine.updateEngine(false, 0, false, false);
+        ui.hud.classList.add('hidden');
+        ui.touchControls.classList.add('hidden');
+        ui.btnCameraToggle.classList.add('hidden');
+        ui.btnPauseToggle.classList.add('hidden');
+        ui.pauseModal.classList.add('hidden');
+        ui.gameoverScreen.classList.add('hidden');
+        ui.startScreen.classList.remove('hidden');
+        updateRecordLabels();
+      }
+
+      // Eventos de teclado (Setas, WASD, Espaço, Shift, C, P / Esc)
+      window.addEventListener('keydown', (e) => {
+        const code = e.code;
+        if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(code)) {
+          e.preventDefault();
+        }
+
+        if (code === 'KeyC') {
+          if (gameState.mode === 'playing' || gameState.mode === 'paused') {
+            toggleCameraMode();
+          }
+          return;
+        }
+
+        if (code === 'KeyP' || code === 'Escape') {
+          if (gameState.mode === 'playing' || gameState.mode === 'paused') {
+            togglePause();
+          }
+          return;
+        }
+
+        if (code === 'ArrowLeft' || code === 'KeyA') input.left = true;
+        if (code === 'ArrowRight' || code === 'KeyD') input.right = true;
+        if (code === 'ArrowUp' || code === 'KeyW') input.up = true;
+        if (code === 'ArrowDown' || code === 'KeyS') input.down = true;
+        if (code === 'Space') input.nitro = true;
+        if (code === 'ShiftLeft' || code === 'ShiftRight') input.nitro = true;
+      });
+
+      window.addEventListener('keyup', (e) => {
+        const code = e.code;
+        if (code === 'ArrowLeft' || code === 'KeyA') input.left = false;
+        if (code === 'ArrowRight' || code === 'KeyD') input.right = false;
+        if (code === 'ArrowUp' || code === 'KeyW') input.up = false;
+        if (code === 'ArrowDown' || code === 'KeyS') input.down = false;
+        if (code === 'Space') input.nitro = false;
+        if (code === 'ShiftLeft' || code === 'ShiftRight') input.nitro = false;
+      });
+
+      window.addEventListener('blur', () => {
+        input.left = false;
+        input.right = false;
+        input.up = false;
+        input.down = false;
+        input.grau = false;
+        input.nitro = false;
+      });
+
+      // Vínculo dos botões touch na tela
+      function bindTouchButton(element, inputKey) {
+        if (!element) return;
+        const press = (ev) => {
+          ev.preventDefault();
+          SoundEngine.unlock();
+          input[inputKey] = true;
+          element.classList.add('is-pressed');
+        };
+        const release = (ev) => {
+          ev.preventDefault();
+          input[inputKey] = false;
+          element.classList.remove('is-pressed');
+        };
+
+        element.addEventListener('pointerdown', press);
+        element.addEventListener('pointerup', release);
+        element.addEventListener('pointercancel', release);
+        element.addEventListener('pointerleave', release);
+      }
+
+      bindTouchButton(document.getElementById('touch-left'), 'left');
+      bindTouchButton(document.getElementById('touch-right'), 'right');
+      bindTouchButton(document.getElementById('touch-accel'), 'up');
+      bindTouchButton(document.getElementById('touch-brake'), 'down');
+      bindTouchButton(document.getElementById('touch-grau'), 'grau');
+      bindTouchButton(document.getElementById('touch-nitro'), 'nitro');
+
+      if (ui.touchCamBtn) {
+        ui.touchCamBtn.addEventListener('click', (ev) => {
+          ev.preventDefault();
+          toggleCameraMode();
+        });
+      }
+
+      // Botões da interface
+      ui.btnStartGame.addEventListener('click', startNewGame);
+      ui.btnPlayAgain.addEventListener('click', startNewGame);
+      ui.btnPauseRestart.addEventListener('click', startNewGame);
+      ui.btnBackMenu.addEventListener('click', returnToStartMenu);
+      ui.btnPauseMenu.addEventListener('click', returnToStartMenu);
+      ui.btnCameraToggle.addEventListener('click', toggleCameraMode);
+      ui.btnPauseToggle.addEventListener('click', togglePause);
+      ui.btnResume.addEventListener('click', togglePause);
+
+      ui.btnSoundToggle.addEventListener('click', () => {
+        isMuted = !isMuted;
+        safeSetStorage(STORAGE_KEYS.MUTED, isMuted);
+        refreshSoundButton();
+        if (!isMuted) {
+          SoundEngine.unlock();
+          SoundEngine.grauStart();
+        }
+      });
+
+      function setTheme(theme) {
+        SoundEngine.unlock();
+        selectedTheme = theme === 'night' ? 'night' : 'sunset';
+        safeSetStorage(STORAGE_KEYS.THEME, selectedTheme);
+        refreshThemeButtons();
+      }
+
+      ui.themeSunset.addEventListener('click', () => setTheme('sunset'));
+      ui.themeNight.addEventListener('click', () => setTheme('night'));
+
+      window.addEventListener('resize', resizeCanvas);
+
+      // Inicialização
+      initSceneryBuildings();
+      renderBikeSelector();
+      refreshThemeButtons();
+      refreshCameraLabels();
+      refreshSoundButton();
+      updateRecordLabels();
+      resizeCanvas();
+
+      window.onload = function () {
+        lastTimestamp = performance.now();
+        window.requestAnimationFrame(gameLoop);
+      };
+    })();
+  </script>
+</body>
+</html>
+```
